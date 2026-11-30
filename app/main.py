@@ -2,7 +2,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 
-from app.routers import fuentes
+from app.routers import fuentes, secciones, ejercicios, sesiones
 from app import models
 from app.database import crear_tablas
 
@@ -14,6 +14,9 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(title="Practica de ejercicios")
 app.include_router(fuentes.router)
+app.include_router(secciones.router)
+app.include_router(ejercicios.router)
+app.include_router(sesiones.router)
 
 @app.get("/")
 def inicio():

@@ -149,3 +149,26 @@ def finalizar_sesion(sesion_id: int, session: Session = Depends(get_session)):
     session.commit()
     session.refresh(sesion_db)
     return sesion_db
+
+
+
+@router.put(
+    "/{sesion_id}",
+    response_model=Sesion,
+    responses={
+        404: {"description": "No existe una sesión con ese id"},
+        409: {"description": "La sesión ya fue completada"},
+    },
+)
+def reemplazar_sesion(sesion_id: int, datos: SesionReemplazo, session: Session = Depends(get_session)):
+    sesion_db = session.get(Sesion, sesion_id)
+    if not sesion_db:
+        raise HTTPException(status_code=404, detail="Sesión no encontrada")
+    if sesion_db.completada:
+        raise HTTPException(status_code=409, detail="La sesión ya fue completada y no se puede modificar")
+    for campo, valor in datos.model_dump().items():
+        setattr(sesion_db, campo, valor)
+    session.add(sesion_db)
+    session.commit()
+    session.refresh(sesion_db)
+    return sesion_db

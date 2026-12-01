@@ -12,7 +12,7 @@ from app.models import (
     SesionUpdate,
     TipoPreparacion,
 )
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 router = APIRouter(prefix="/sesiones", tags=["Sesiones"])
 
@@ -86,8 +86,11 @@ def sortear_ejercicios(
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
     if sesion_db.completada:
         raise HTTPException(status_code=409, detail="La sesión ya está completada")
-    fin = sesion_db.inicio + timedelta(minutes=sesion_db.duracion_objetivo_min)
-    if datetime.now() > fin:
+    inicio = sesion_db.inicio
+    if inicio.tzinfo is None:
+        inicio = inicio.replace(tzinfo=timezone.utc)
+    fin = inicio + timedelta(minutes=sesion_db.duracion_objetivo_min)
+    if datetime.now(timezone.utc) > fin:
         raise HTTPException(status_code=409, detail="El tiempo de la sesión ya terminó")
     for fuente_id in fuente_ids:
         if not session.get(Fuente, fuente_id):

@@ -2,17 +2,10 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
 from app.database import get_session
-from app.models import Ejercicio, Fuente, Seccion, SeccionCreate
+from app.models import Ejercicio, Fuente, Seccion, SeccionCreate, SeccionUpdate
 
 router = APIRouter(prefix="/secciones", tags=["Secciones"])
 
-
-@router.post(
-    "",
-    response_model=Seccion,
-    status_code=201,
-    responses={404: {"description": "La fuente indicada no existe"}},
-)
 
 @router.post(
     "",
@@ -71,3 +64,23 @@ def listar_ejercicios_de_seccion(seccion_id: int, session: Session = Depends(get
     if not session.get(Seccion, seccion_id):
         raise HTTPException(status_code=404, detail="Sección no encontrada")
     return session.exec(select(Ejercicio).where(Ejercicio.seccion_id == seccion_id)).all()
+
+@router.patch(
+    "/{seccion_id}",
+    response_model=Seccion,
+    responses={404: {"description": "No existe una sección con ese id"}},
+)
+def actualizar_seccion(
+    seccion_id: int,
+    cambios: SeccionUpdate,
+    session: Session = Depends(get_session),
+):
+    seccion = session.get(Seccion, seccion_id)
+    if not seccion:
+        raise HTTPException(status_code=404, detail="Sección no encontrada")
+    for campo, valor in cambios.model_dump(exclude_unset=True, exclude_none=True).items():
+        setattr(seccion, campo, valor)
+    session.add(seccion)
+    session.commit()
+    session.refresh(seccion)
+    return seccion

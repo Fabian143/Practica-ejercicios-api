@@ -1,4 +1,4 @@
-from datetime import date,datetime
+from datetime import date,datetime ,timezone
 from enum import Enum
 from typing import Optional
 
@@ -24,6 +24,12 @@ class Fuente(FuenteBase, table=True):
 class FuenteCreate(FuenteBase):
     pass
 
+class FuenteUpdate(SQLModel):
+    titulo: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    autor: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    area: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    peso_probabilidad: Optional[float] = Field(default=None, gt=0)
+
 #SECCIÓN
 class SeccionBase(SQLModel):
     nombre: str = Field(min_length=1, max_length=100)
@@ -37,6 +43,11 @@ class Seccion(SeccionBase, table=True):
 
 class SeccionCreate(SeccionBase):
     pass
+
+class SeccionUpdate(SQLModel):
+    nombre: Optional[str] = Field(default=None, min_length=1, max_length=100)
+    descripcion: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    peso_probabilidad: Optional[float] = Field(default=None, gt=0)
 
 #EJERCICIO
 class EjercicioBase(SQLModel):
@@ -68,12 +79,11 @@ class SesionBase(SQLModel):
     duracion_objetivo_min: int = Field(gt=0)
     preparacion: TipoPreparacion = Field(default=TipoPreparacion.REALISTA)
     completada: bool = Field(default=False)
-    
+
 class Sesion(SesionBase, table=True):
     id: Optional[int] = Field(default=None, primary_key=True)
-    inicio: datetime = Field(default_factory=datetime.now)
-    preparacion: TipoPreparacion = Field(default=TipoPreparacion.REALISTA)
-    
+    inicio: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
+
 class SesionCreate(SesionBase):
     pass
 

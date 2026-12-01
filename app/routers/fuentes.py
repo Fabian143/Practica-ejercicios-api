@@ -64,3 +64,19 @@ def actualizar_fuente(
     session.commit()
     session.refresh(fuente)
     return fuente
+
+@router.put(
+    "/{fuente_id}",
+    response_model=Fuente,
+    responses={404: {"description": "No existe una fuente con ese id"}},
+)
+def reemplazar_fuente(fuente_id: int, datos: FuenteCreate, session: Session = Depends(get_session)):
+    fuente = session.get(Fuente, fuente_id)
+    if not fuente:
+        raise HTTPException(status_code=404, detail="Fuente no encontrada")
+    for campo, valor in datos.model_dump().items():
+        setattr(fuente, campo, valor)
+    session.add(fuente)
+    session.commit()
+    session.refresh(fuente)
+    return fuente

@@ -140,3 +140,19 @@ def listar_realizaciones(ejercicio_id: int, session: Session = Depends(get_sessi
     if not session.get(Ejercicio, ejercicio_id):
         raise HTTPException(status_code=404, detail="Ejercicio no encontrado")
     return session.exec(select(Realizacion).where(Realizacion.ejercicio_id == ejercicio_id)).all()
+
+@router.put(
+    "/{ejercicio_id}",
+    response_model=Ejercicio,
+    responses=NO_ENCONTRADO,
+)
+def reemplazar_ejercicio(ejercicio_id: int, datos: EjercicioReemplazo, session: Session = Depends(get_session)):
+    ejercicio = session.get(Ejercicio, ejercicio_id)
+    if not ejercicio:
+        raise HTTPException(status_code=404, detail="Ejercicio no encontrado")
+    ejercicio.numero_ejercicio = datos.numero_ejercicio
+    ejercicio.enunciado = datos.enunciado
+    session.add(ejercicio)
+    session.commit()
+    session.refresh(ejercicio)
+    return ejercicio

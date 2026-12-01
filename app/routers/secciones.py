@@ -84,3 +84,30 @@ def actualizar_seccion(
     session.commit()
     session.refresh(seccion)
     return seccion
+
+
+
+
+@router.put(
+    "/{seccion_id}",
+    response_model=Seccion,
+    responses={
+        404: {"description": "No existe una sección con ese id"},
+        409: {"description": "No se puede cambiar la cantidad de ejercicios ni la fuente"},
+    },
+)
+def reemplazar_seccion(seccion_id: int, datos: SeccionCreate, session: Session = Depends(get_session)):
+    seccion = session.get(Seccion, seccion_id)
+    if not seccion:
+        raise HTTPException(status_code=404, detail="Sección no encontrada")
+    if datos.cantidad_ejercicios != seccion.cantidad_ejercicios or datos.fuente_id != seccion.fuente_id:
+        raise HTTPException(
+            status_code=409,
+            detail="No se puede cambiar la cantidad de ejercicios ni la fuente de una sección existente",
+        )
+    for campo, valor in datos.model_dump().items():
+        setattr(seccion, campo, valor)
+    session.add(seccion)
+    session.commit()
+    session.refresh(seccion)
+    return seccion

@@ -64,6 +64,10 @@ class Ejercicio(EjercicioBase, table=True):
 class EjercicioCreate(EjercicioBase):
     pass
 
+class EjercicioReemplazo(SQLModel):
+    numero_ejercicio: int = Field(gt=0)
+    enunciado: str = Field(default="", max_length=500)
+
 # Solo el enunciado se cambia con PATCH. Estado, dificultad y sesión los cambian el sorteo y el registro de resultados.
 class EjercicioUpdate(SQLModel):
     enunciado: Optional[str] = Field(default=None, max_length=500)
@@ -92,6 +96,12 @@ class SesionUpdate(SQLModel):
     nombre_sesion: Optional[str] = Field(default=None, min_length=1, max_length=100)
     aumento_dificultad: Optional[float] = Field(default=None, ge=0, le=1)
     duracion_objetivo_min: Optional[int] = Field(default=None, gt=0)
+
+class SesionReemplazo(SQLModel):
+    nombre_sesion: str = Field(min_length=1, max_length=100)
+    aumento_dificultad: float = Field(default=0.05, ge=0, le=1)
+    duracion_objetivo_min: int = Field(gt=0)
+    preparacion: TipoPreparacion = Field(default=TipoPreparacion.REALISTA)
 
 
 #Registro de los ejercicios resueltos

@@ -11,3 +11,8 @@ pero esto es lo que considero lo fundamental.
 Se puede considerar casi un proyecto por aparte, pues tiene tres funciones principales la primera es hacer la prueba del CRUD con FUENTES, SECCIONES, y SESIONES esta ultima sin algunos atributos que permiten hacer el sorteo de ejercicios ya que esto es algo por aparte,La otra función es la de consulta
 que permite consultar ejercicios de una sección o por su estado, y la ultima es el sorteo utilizado en la aplicación con dos opciones que son parte de una Sesión que es REALISTA y SUAVE , la primera se basa que al acabar el tiempo no poder cambiar los estados de los ejercicios sorteados y la SUAVE si lo permite
 .Tambien esta que en ambos casos al acabar el tiempo no se podra sortear más.
+
+##Como utilizarlo
+para la API necesitas tener phyton instalado ademas de tener que crear un entorno virtual esto no se muy bien como explicarlo pero se puede crear desde VScode y en ese entorno instalar las librerias que estan en requirements.txt entonces en la carpeta donde tengas el proyecto abres una terminal con PowerShell y haces primero .venv\Scripts\Activate y posteriormente .venv\Scripts\fastapi.exe dev app\main.py y una buena forma de pobrar la api es con el link que te dan que es http://127.0.0.1:8000/Docs.
+
+Para la aplicación en Java necesitas netBeans o algo que te permita crear un pom.xml que no viene incluido en este repositorio.Luego compilas en el main que es la clase PracticaEjerciciosCliente.java y solo podras acceder a la ventana inicial sin problemas si es que el servidor no esta iniciado para acceder a las otras ventanas necesitas que el servidor este iniciado.

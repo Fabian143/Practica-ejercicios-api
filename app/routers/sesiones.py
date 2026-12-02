@@ -2,11 +2,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlmodel import Session, select
 
 from app.database import get_session
-from app.logica import Modo, seleccionar_ejercicios
+from app.logica import Modo, seleccionar_ejercicios,cerrar_sesion, cerrar_si_vencida
 from app.models import (
     Ejercicio,
     EstadoEjercicio,
     Fuente,
+    Realizacion,
     Sesion,
     SesionCreate,
     SesionReemplazo,
@@ -64,15 +65,25 @@ def eliminar_sesion(sesion_id: int, session: Session = Depends(get_session)):
     sesion_db = session.get(Sesion, sesion_id)
     if not sesion_db:
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
+    for ejercicio in session.exec(select(Ejercicio).where(Ejercicio.sesion_id == sesion_id)).all():
+        if ejercicio.estado == EstadoEjercicio.EN_REALIZACION:
+            ejercicio.estado = EstadoEjercicio.DEFAULT
+        ejercicio.sesion_id = None
+        session.add(ejercicio)
+    for realizacion in session.exec(select(Realizacion).where(Realizacion.sesion_id == sesion_id)).all():
+        realizacion.sesion_id = None
+        session.add(realizacion)
     session.delete(sesion_db)
     session.commit()
+
+
 
 @router.post(
     "/{sesion_id}/sortear",
     response_model=list[Ejercicio],
     responses={
         404: {"description": "La sesión o alguna fuente no existe, o no hay ejercicios disponibles"},
-        409: {"description": "La sesión ya fue completada"},
+        409: {"description": "La sesión ya terminó"},
     },
 )
 def sortear_ejercicios(
@@ -85,14 +96,11 @@ def sortear_ejercicios(
     sesion_db = session.get(Sesion, sesion_id)
     if not sesion_db:
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
+
+    cerrar_si_vencida(session, sesion_db)
     if sesion_db.completada:
-        raise HTTPException(status_code=409, detail="La sesión ya está completada")
-    inicio = sesion_db.inicio
-    if inicio.tzinfo is None:
-        inicio = inicio.replace(tzinfo=timezone.utc)
-    fin = inicio + timedelta(minutes=sesion_db.duracion_objetivo_min)
-    if datetime.now(timezone.utc) > fin:
-        raise HTTPException(status_code=409, detail="El tiempo de la sesión ya terminó")
+        raise HTTPException(status_code=409, detail="La sesión ya terminó")
+
     for fuente_id in fuente_ids:
         if not session.get(Fuente, fuente_id):
             raise HTTPException(status_code=404, detail=f"La fuente {fuente_id} no existe")
@@ -113,14 +121,18 @@ def sortear_ejercicios(
     return elegidos
 
 
+
+
 @router.get(
     "/{sesion_id}/ejercicios",
     response_model=list[Ejercicio],
     responses=NO_ENCONTRADO,
 )
 def listar_ejercicios_de_sesion(sesion_id: int, session: Session = Depends(get_session)):
-    if not session.get(Sesion, sesion_id):
+    sesion_db = session.get(Sesion, sesion_id)
+    if not sesion_db:
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
+    cerrar_si_vencida(session, sesion_db)
     return session.exec(select(Ejercicio).where(Ejercicio.sesion_id == sesion_id)).all()
 
 
@@ -133,21 +145,8 @@ def finalizar_sesion(sesion_id: int, session: Session = Depends(get_session)):
     sesion_db = session.get(Sesion, sesion_id)
     if not sesion_db:
         raise HTTPException(status_code=404, detail="Sesión no encontrada")
-
-    ejercicios = session.exec(select(Ejercicio).where(Ejercicio.sesion_id == sesion_id)).all()
-    for ejercicio in ejercicios:
-        if ejercicio.estado == EstadoEjercicio.EN_REALIZACION:
-            if sesion_db.preparacion == TipoPreparacion.REALISTA:
-                ejercicio.estado = EstadoEjercicio.DEFAULT
-                ejercicio.sesion_id = None
-            # En modo SUAVE se queda EN_REALIZACION y conserva su sesion_id: queda pendiente.
-        else:
-            ejercicio.sesion_id = None
-        session.add(ejercicio)
-
-    sesion_db.completada = True
-    session.add(sesion_db)
-    session.commit()
+    if not sesion_db.completada:
+        cerrar_sesion(session, sesion_db)
     session.refresh(sesion_db)
     return sesion_db
 

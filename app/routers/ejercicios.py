@@ -2,6 +2,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
+from app.logica import cerrar_si_vencida, ejercicio_bloqueado
 
 from app.database import get_session
 from app.models import (
@@ -76,13 +77,27 @@ def actualizar_ejercicio(
     return ejercicio
 
 
-@router.delete("/{ejercicio_id}", status_code=204, responses=NO_ENCONTRADO)
+@router.delete(
+    "/{ejercicio_id}",
+    status_code=204,
+    responses={
+        404: {"description": "No existe un ejercicio con ese id"},
+        409: {"description": "El ejercicio está en una sesión o tiene resultados"},
+    },
+)
 def eliminar_ejercicio(ejercicio_id: int, session: Session = Depends(get_session)):
     ejercicio = session.get(Ejercicio, ejercicio_id)
     if not ejercicio:
         raise HTTPException(status_code=404, detail="Ejercicio no encontrado")
+    if ejercicio_bloqueado(session, ejercicio):
+        raise HTTPException(
+            status_code=409,
+            detail="El ejercicio está en una sesión o tiene resultados registrados",
+        )
     session.delete(ejercicio)
     session.commit()
+
+
 
 @router.post(
     "/{ejercicio_id}/realizaciones",
@@ -99,8 +114,15 @@ def registrar_realizacion(
     session: Session = Depends(get_session),
 ):
     ejercicio = session.get(Ejercicio, ejercicio_id)
+
     if not ejercicio:
         raise HTTPException(status_code=404, detail="Ejercicio no encontrado")
+
+    if ejercicio.sesion_id is not None:
+        sesion_asociada = session.get(Sesion, ejercicio.sesion_id)
+        if sesion_asociada:
+            cerrar_si_vencida(session, sesion_asociada)
+
     if ejercicio.estado != EstadoEjercicio.EN_REALIZACION:
         raise HTTPException(status_code=409, detail="El ejercicio no está en una sesión activa")
 
@@ -130,6 +152,9 @@ def registrar_realizacion(
     session.commit()
     session.refresh(realizacion)
     return realizacion
+
+
+
 
 
 @router.get(

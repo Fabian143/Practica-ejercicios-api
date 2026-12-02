@@ -2,7 +2,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
 from app.database import get_session
-from app.models import Fuente, FuenteCreate, FuenteUpdate
+from app.models import Fuente, FuenteCreate, FuenteUpdate,Ejercicio,Seccion
+from app.logica import ejercicio_bloqueado
 
 router = APIRouter(prefix="/fuentes", tags=["Fuentes"])
 
@@ -36,12 +37,30 @@ def obtener_fuente(fuente_id: int, session: Session = Depends(get_session)):
 @router.delete(
     "/{fuente_id}",
     status_code=204,
-    responses={404: {"description": "No existe una fuente con ese id"}},
+    responses={
+        404: {"description": "No existe una fuente con ese id"},
+        409: {"description": "La fuente tiene secciones con ejercicios en una sesión o con resultados"},
+    },
 )
 def eliminar_fuente(fuente_id: int, session: Session = Depends(get_session)):
     fuente = session.get(Fuente, fuente_id)
     if not fuente:
         raise HTTPException(status_code=404, detail="Fuente no encontrada")
+    secciones = session.exec(select(Seccion).where(Seccion.fuente_id == fuente_id)).all()
+    ejercicios_por_seccion = {
+        s.id: session.exec(select(Ejercicio).where(Ejercicio.seccion_id == s.id)).all()
+        for s in secciones
+    }
+    if any(ejercicio_bloqueado(session, e) for lista in ejercicios_por_seccion.values() for e in lista):
+        raise HTTPException(
+            status_code=409,
+            detail="La fuente tiene secciones con ejercicios en una sesión o con resultados registrados",
+        )
+    for lista in ejercicios_por_seccion.values():
+        for ejercicio in lista:
+            session.delete(ejercicio)
+    for seccion in secciones:
+        session.delete(seccion)
     session.delete(fuente)
     session.commit()
 

@@ -3,6 +3,7 @@ from sqlmodel import Session, select
 
 from app.database import get_session
 from app.models import Ejercicio, Fuente, Seccion, SeccionCreate, SeccionUpdate
+from app.logica import ejercicio_bloqueado
 
 router = APIRouter(prefix="/secciones", tags=["Secciones"])
 
@@ -46,12 +47,23 @@ def obtener_seccion(seccion_id: int, session: Session = Depends(get_session)):
 @router.delete(
     "/{seccion_id}",
     status_code=204,
-    responses={404: {"description": "No existe una sección con ese id"}},
+    responses={
+        404: {"description": "No existe una sección con ese id"},
+        409: {"description": "La sección tiene ejercicios en una sesión o con resultados"},
+    },
 )
 def eliminar_seccion(seccion_id: int, session: Session = Depends(get_session)):
     seccion = session.get(Seccion, seccion_id)
     if not seccion:
         raise HTTPException(status_code=404, detail="Sección no encontrada")
+    ejercicios = session.exec(select(Ejercicio).where(Ejercicio.seccion_id == seccion_id)).all()
+    if any(ejercicio_bloqueado(session, e) for e in ejercicios):
+        raise HTTPException(
+            status_code=409,
+            detail="La sección tiene ejercicios en una sesión o con resultados registrados",
+        )
+    for ejercicio in ejercicios:
+        session.delete(ejercicio)
     session.delete(seccion)
     session.commit()
 

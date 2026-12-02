@@ -3,8 +3,9 @@ import random
 from typing import Literal
 
 from sqlmodel import Session, select
+from datetime import datetime, timedelta, timezone
 
-from app.models import Ejercicio, EstadoEjercicio, Seccion,Fuente
+from app.models import Ejercicio, EstadoEjercicio, Fuente, Realizacion, Seccion, Sesion, TipoPreparacion
 
 Modo = Literal["normal", "facil", "dificil"]
 LIMITE_IMPROBABLE = 0.001  # 0.1 %
@@ -90,3 +91,41 @@ def seleccionar_ejercicios(
         elegidos.append(candidatos.pop(indice))
         pesos.pop(indice)
     return elegidos
+
+def _inicio_con_zona(sesion: Sesion) -> datetime:
+    inicio = sesion.inicio
+    return inicio if inicio.tzinfo else inicio.replace(tzinfo=timezone.utc)
+
+
+def cerrar_sesion(session: Session, sesion_db: Sesion) -> None:
+    """Marca la sesión como terminada y aplica la regla de su preparación."""
+    ejercicios = session.exec(select(Ejercicio).where(Ejercicio.sesion_id == sesion_db.id)).all()
+    for ejercicio in ejercicios:
+        if ejercicio.estado == EstadoEjercicio.EN_REALIZACION:
+            if sesion_db.preparacion == TipoPreparacion.REALISTA:
+                ejercicio.estado = EstadoEjercicio.DEFAULT
+                ejercicio.sesion_id = None
+            # SUAVE: queda EN_REALIZACION y conserva su sesion_id (pendiente).
+        else:
+            ejercicio.sesion_id = None
+        session.add(ejercicio)
+    sesion_db.completada = True
+    session.add(sesion_db)
+    session.commit()
+
+
+def cerrar_si_vencida(session: Session, sesion_db: Sesion) -> None:
+    """Si ya pasó el tiempo de la sesión, la cierra automáticamente."""
+    if sesion_db.completada:
+        return
+    fin = _inicio_con_zona(sesion_db) + timedelta(minutes=sesion_db.duracion_objetivo_min)
+    if datetime.now(timezone.utc) > fin:
+        cerrar_sesion(session, sesion_db)
+
+
+def ejercicio_bloqueado(session: Session, ejercicio: Ejercicio) -> bool:
+    """Un ejercicio no se borra si está en una sesión o si tiene resultados guardados."""
+    if ejercicio.sesion_id is not None:
+        return True
+    historial = session.exec(select(Realizacion).where(Realizacion.ejercicio_id == ejercicio.id)).first()
+    return historial is not None

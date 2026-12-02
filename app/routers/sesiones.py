@@ -9,6 +9,7 @@ from app.models import (
     Fuente,
     Sesion,
     SesionCreate,
+    SesionReemplazo,
     SesionUpdate,
     TipoPreparacion,
 )

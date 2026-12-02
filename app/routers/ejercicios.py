@@ -7,6 +7,7 @@ from app.database import get_session
 from app.models import (
     Ejercicio,
     EjercicioCreate,
+    EjercicioReemplazo,
     EjercicioUpdate,
     EstadoEjercicio,
     Realizacion,

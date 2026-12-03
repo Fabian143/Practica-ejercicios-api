@@ -7,7 +7,6 @@ El proyecto tiene dos partes:
 - **api/**: API REST hecha con FastAPI y SQLModel. Guarda fuentes (libros), secciones, ejercicios, sesiones y el historial de resultados.
 - **cliente/**: aplicación de escritorio en Java (Swing y Maven) que consume la API.
 
-Además, **docs/** contiene los diagramas del modelo de datos y de casos de uso, e **IDEAS.md** reúne las mejoras planeadas para versiones futuras.
 
 ## API
 
